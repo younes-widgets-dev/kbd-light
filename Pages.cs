@@ -33,7 +33,7 @@ namespace KbdLight
         // ---- build blocks
         Dictionary<string, List<Control>> optRows = new Dictionary<string, List<Control>>();
         List<Tile> tiles = new List<Tile>(); Lbl fxInfo, fxHelp, hwL, countL; Wheel wheel; Sld vSld, sR, sG, sB; Field hexF; Sw swMain, swMine; Grid tileGrid; Field searchF; Choice catC; Tgl startupT; Lbl armSt;
-        public int ControlCount;
+        public int ControlCount; public static string DbgFile; public static void Dbg(string m) { if (DbgFile != null) try { System.IO.File.AppendAllText(DbgFile, DateTime.Now.ToString("HH:mm:ss.fff") + " " + m + "\n"); } catch { } }
 
         Stk Card(string en, string ar, bool dim = false)
         {
@@ -76,8 +76,8 @@ namespace KbdLight
             strip = new Strip(); strip.Source = delegate { return Engine.Active ? Engine.Current : Fx.Scale(Cur(), Math.Max(0.15, Cfg.I("bright", 3) / 3.0)); }; strip.Caption = delegate { string fx = Cfg.S("fx", ""); return fx != "" ? "Now: " + fx + (Engine.Paused ? "  (paused)" : "") : "Now: " + ModeNames[Math.Max(0, Math.Min(3, Cfg.I("mode", 0)))] + "   " + Hex(Cur()); }; Controls.Add(strip);
             nav = new Nav(new[] { "Colour", "Effects", "Reactive", "Playlist", "Profiles", "Options" }, new[] { "اللون", "التأثيرات", "تفاعلي", "قائمة", "ملفات", "خيارات" }); nav.Selected = Math.Max(0, Math.Min(5, curPage)); nav.Changed += delegate { ShowPage(nav.Selected); }; Controls.Add(nav);
             statusL = new Lbl(status.Text, 13, false, Th.Dim); statusL.Wrap = false; Controls.Add(statusL);
-            pages = new Scr[] { PgColour(), PgEffects(), PgReactive(), PgPlaylist(), PgProfiles(), PgOptions() }; foreach (Scr s in pages) { s.Visible = false; Controls.Add(s); }
-            built = true; ResumeLayout(false); LayoutMain(); ShowPage(nav.Selected); RefreshTiles(); UpdateOpts(); Timers(); strip.Tick();
+            Dbg("build colour"); Scr p0 = PgColour(); Dbg("build effects"); Scr p1 = PgEffects(); Dbg("build reactive"); Scr p2 = PgReactive(); Dbg("build playlist"); Scr p3 = PgPlaylist(); Dbg("build profiles"); Scr p4 = PgProfiles(); Dbg("build options"); Scr p5 = PgOptions(); Dbg("built pages"); pages = new Scr[] { p0, p1, p2, p3, p4, p5 }; foreach (Scr s in pages) { s.Visible = false; Controls.Add(s); }
+            built = true; ResumeLayout(false); Dbg("layout main"); LayoutMain(); Dbg("show page"); ShowPage(nav.Selected); RefreshTiles(); UpdateOpts(); RefreshColorUi(); FilterTiles(); Timers(); strip.Tick(); Dbg("ui ready");
         }
         void ShowPage(int i) { curPage = i; for (int k = 0; k < pages.Length; k++) pages[k].Visible = k == i; pages[i].Fit(); pages[i].Inner.PerformLayout(); pages[i].Invalidate(true); }
         public void RefreshUi()
@@ -272,9 +272,10 @@ namespace KbdLight
         // ---- test / screenshot helpers
         public void ShotAll(string prefix)
         {
-            Show(); Application.DoEvents(); Thread.Sleep(300); Application.DoEvents();
+            Dbg("show"); Show(); Application.DoEvents(); Thread.Sleep(300); Application.DoEvents(); Dbg("shown");
             for (int i = 0; i < pages.Length; i++)
             {
+                Dbg("page " + i);
                 nav.Selected = i; Application.DoEvents(); Thread.Sleep(200); Application.DoEvents(); pages[i].Fit(); Application.DoEvents();
                 using (Bitmap bm = new Bitmap(Width, Height)) { DrawToBitmap(bm, new Rectangle(0, 0, Width, Height)); bm.Save(prefix + "_win" + i + ".png"); }
                 Stk inner = pages[i].Inner; if (inner.Height > 0 && inner.Height < 12000) using (Bitmap bm = new Bitmap(inner.Width, inner.Height)) { inner.DrawToBitmap(bm, new Rectangle(0, 0, inner.Width, inner.Height)); bm.Save(prefix + "_full" + i + ".png"); }

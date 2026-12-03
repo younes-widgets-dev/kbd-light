@@ -1,0 +1,26 @@
+name: auto
+on: [push]
+jobs:
+  a:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: dotnet build KbdLight.csproj -c Release -o out
+      - shell: pwsh
+        run: |
+          $env:KBD_DRY = "1"
+          Remove-Item "$env:APPDATA\KbdLight" -Recurse -Force -ErrorAction SilentlyContinue
+          $p = Start-Process out\KbdLight.exe -ArgumentList "--apply" -PassThru
+          Start-Sleep 6
+          $run = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).KbdLight
+          $ap = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" -ErrorAction SilentlyContinue).KbdLight
+          Write-Host "RESULT kbd-autostart Run=[$run] approved=$(if ($ap) { [BitConverter]::ToString($ap) } else { 'none' })"
+          Write-Host "RESULT kbd-autostart first-run alive=$(-not $p.HasExited)"
+          Stop-Process -Id $p.Id -Force; Start-Sleep 2
+          Write-Host "---- simulate logon with the Run command"
+          Start-Process cmd -ArgumentList "/c start `"`" $run" -WindowStyle Hidden
+          Start-Sleep 12
+          $q = Get-Process KbdLight -ErrorAction SilentlyContinue
+          Write-Host "RESULT kbd-logon-launch running=$([bool]$q) ws=$([math]::Round($q.WorkingSet64/1MB,1))MB private=$([math]::Round($q.PrivateMemorySize64/1MB,1))MB"
+          $c0 = $q.TotalProcessorTime.TotalMilliseconds; Start-Sleep 10; $q.Refresh(); Write-Host "RESULT kbd-logon-launch cpu%=$([math]::Round(($q.TotalProcessorTime.TotalMilliseconds-$c0)/10000/[Environment]::ProcessorCount*100,2))"
+          Stop-Process -Id $q.Id -Force

@@ -27,6 +27,7 @@ namespace KbdLight
                 catch (Exception ex) { try { File.AppendAllText(dbg, "EXCEPTION " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace + "\n"); } catch { } Thread.ResetAbort(); }
                 return;
             }
+            MainForm.InitStartup();
             bool apply = a.Length > 0 && a[0] == "--apply";
             if (apply && !Atk.Dry) Thread.Sleep(8000);
             MainForm f = new MainForm();

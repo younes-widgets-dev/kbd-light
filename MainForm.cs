@@ -78,8 +78,23 @@ namespace KbdLight
             if (br >= 0 && Cfg.I("origBright", -1) < 0) { Cfg.Set("origBright", br & 0x7F); Cfg.Save(); }
         }
         static string Sch(string args) { try { var p = new System.Diagnostics.ProcessStartInfo("schtasks.exe", args); p.CreateNoWindow = true; p.UseShellExecute = false; p.RedirectStandardOutput = true; using (var q = System.Diagnostics.Process.Start(p)) { string o = q.StandardOutput.ReadToEnd(); q.WaitForExit(15000); return o + "|" + q.ExitCode; } } catch (Exception ex) { return "ERR " + ex.Message; } }
-        static bool Startup() { return Sch("/query /tn KbdLight_Apply").EndsWith("|0"); }
-        static void SetStartup(bool on) { if (on) Sch("/create /tn KbdLight_Apply /tr \"\\\"" + Application.ExecutablePath + "\\\" --apply\" /sc onlogon /rl highest /f"); else Sch("/delete /tn KbdLight_Apply /f"); }
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", ApprKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+        public static bool Startup() { try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue("KbdLight") != null; } catch { return false; } }
+        public static void SetStartup(bool on)
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey)) { if (on) k.SetValue("KbdLight", "\"" + Application.ExecutablePath + "\" --apply"); else k.DeleteValue("KbdLight", false); }
+                if (on) using (RegistryKey k = Registry.CurrentUser.CreateSubKey(ApprKey)) k.SetValue("KbdLight", new byte[] { 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, RegistryValueKind.Binary);
+            }
+            catch { }
+            if (!on) Sch("/delete /tn KbdLight_Apply /f");
+        }
+        // Turn start-with-Windows on the first time the app runs (user can switch it off in Options). Also repairs a moved exe path.
+        public static void InitStartup()
+        {
+            try { if (!Cfg.B("autostart_init", false)) { SetStartup(true); Cfg.Set("autostart_init", true); Cfg.Save(); } else if (Startup()) SetStartup(true); } catch { }
+        }
         public void Save() { Cfg.Save(); }
     }
 }

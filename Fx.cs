@@ -15,6 +15,7 @@ namespace KbdLight
     class Snap
     {
         public string Fx = ""; public int Speed = 5, Bright = 100, Curve = 0, Min = 0, TickMs = 100, MaxCps = 8, IdleMin = 0, NightCap = 40, SunMin = 10, TempLo = 45, TempHi = 90, Gain = 100, TypeDecay = 500;
+        public int ImMode, ImSens = 25, ImDecay, AdRate = 3, AdSmooth = 40, AdBoost = 30; public int Int = 5, Rand = 30, Dir = 0, PalIdx = 11; public double Trans = 2; public Color[] PalCustom; public List<KeyValuePair<string, double>> Play = new List<KeyValuePair<string, double>>();
         public Color C1 = Color.Red, C2 = Color.White, Caps = Color.White; public bool Smooth = true, BatDim, NightOn, CapsInd, KeyFade = true; public int NightFrom = 22 * 60, NightTo = 7 * 60;
         public List<KeyValuePair<Color, double>> Keys = new List<KeyValuePair<Color, double>>();
         public static Color Hex(string s, Color d) { try { s = s.Trim().TrimStart('#'); if (s.Length == 6) return Color.FromArgb(int.Parse(s.Substring(0, 2), NumberStyles.HexNumber), int.Parse(s.Substring(2, 2), NumberStyles.HexNumber), int.Parse(s.Substring(4, 2), NumberStyles.HexNumber)); } catch { } return d; }
@@ -36,6 +37,7 @@ namespace KbdLight
             s.C1 = Color.FromArgb(Cfg.I("r", 255), Cfg.I("g", 0), Cfg.I("b", 0)); s.C2 = Color.FromArgb(Cfg.I("c2r", 0), Cfg.I("c2g", 120), Cfg.I("c2b", 255)); s.Caps = Color.FromArgb(Cfg.I("ccr", 255), Cfg.I("ccg", 255), Cfg.I("ccb", 255));
             s.Smooth = Cfg.B("smooth", true); s.BatDim = Cfg.B("batdim", false); s.NightOn = Cfg.B("nighton", false); s.CapsInd = Cfg.B("capsind", false); s.KeyFade = Cfg.B("keyfade", true);
             s.NightFrom = Cfg.I("nightfrom", 22 * 60); s.NightTo = Cfg.I("nightto", 7 * 60); s.Keys = ParseKeys(Cfg.S("keys", "#FF0000,1|#0000FF,1|#00FF00,1"));
+            s.ImMode = Cfg.I("immode", 0); s.ImSens = Math.Max(1, Cfg.I("imsens", 25)); s.ImDecay = Cfg.I("imdecay", 0); s.AdRate = Math.Max(1, Math.Min(10, Cfg.I("adrate", 3))); s.AdSmooth = Cfg.I("adsmooth", 40); s.AdBoost = Cfg.I("adboost", 30); s.Int = Cfg.I("fxint", 5); s.Rand = Cfg.I("fxrand", 30); s.Dir = Cfg.I("fxdir", 0); s.PalIdx = Cfg.I("fxpal", 11); s.Trans = Cfg.I("fxtrans", 20) / 10.0; s.PalCustom = Fx2.ParsePal(Cfg.S("pal", "")); s.Play = Fx2.ParsePlay(Cfg.S("playlist", "Aurora,20|Ocean,20|Sunset,20"));
             return s;
         }
     }
@@ -49,6 +51,26 @@ namespace KbdLight
         [StructLayout(LayoutKind.Sequential)] struct LII { public uint size, time; }
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+        [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+        [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr d, int x, int y, int w, int h, IntPtr s, int sx, int sy, int sw, int sh, int rop);
+        [DllImport("gdi32.dll")] static extern int SetStretchBltMode(IntPtr dc, int m);
+        [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+        static Color scr = Color.Black, scrV = Color.Black; static long scrAt; public static string ScreenNote = ""; public static int ScreenCalls;
+        // Low-rate screen sample: stretches the whole screen into 16x9 pixels (one GDI call), averages, picks a vivid colour.
+        public static Color Screen(int fps, bool vibrant)
+        {
+            long now = Environment.TickCount; if (now - scrAt < 1000 / Math.Max(1, fps)) return vibrant ? scrV : scr; scrAt = now;
+            try
+            {
+                int W = GetSystemMetrics(0), H = GetSystemMetrics(1); if (W <= 0 || H <= 0) { ScreenNote = "no screen"; return scr; }
+                using (Bitmap bm = new Bitmap(16, 9)) { IntPtr sdc = GetDC(IntPtr.Zero); using (Graphics g = Graphics.FromImage(bm)) { IntPtr hdc = g.GetHdc(); SetStretchBltMode(hdc, 4); bool ok = StretchBlt(hdc, 0, 0, 16, 9, sdc, 0, 0, W, H, 0x00CC0020); g.ReleaseHdc(hdc); if (!ok) ScreenNote = "screen read failed"; } ReleaseDC(IntPtr.Zero, sdc);
+                    double r = 0, gg = 0, b = 0, wsum = 0, vr = 0, vg = 0, vb = 0, vw = 0; for (int y = 0; y < 9; y++) for (int x = 0; x < 16; x++) { Color c = bm.GetPixel(x, y); double mx = Math.Max(c.R, Math.Max(c.G, c.B)), mn = Math.Min(c.R, Math.Min(c.G, c.B)); double sat = mx <= 0 ? 0 : (mx - mn) / mx; double w = 0.2 + sat * 1.5; r += c.R * w; gg += c.G * w; b += c.B * w; wsum += w; double wv = Math.Pow(sat * mx / 255.0, 2) + 0.001; vr += c.R * wv; vg += c.G * wv; vb += c.B * wv; vw += wv; }
+                    scr = Color.FromArgb((int)(r / wsum), (int)(gg / wsum), (int)(b / wsum)); scrV = Color.FromArgb((int)(vr / vw), (int)(vg / vw), (int)(vb / vw)); ScreenCalls++; ScreenNote = ""; }
+            }
+            catch (Exception ex) { ScreenNote = ex.Message; }
+            return vibrant ? scrV : scr;
+        }
         public static long LastKeyTicks;
         static long pi, pk, pu; static double cpu; static long cpuAt;
         public static double Cpu() { long now = Environment.TickCount; if (now - cpuAt < 800) return cpu; long i, k, u; if (GetSystemTimes(out i, out k, out u)) { long di = i - pi, dt = (k - pk) + (u - pu); if (pi != 0 && dt > 0) cpu = Math.Max(0, Math.Min(1, 1.0 - (double)di / dt)); pi = i; pk = k; pu = u; } cpuAt = now; return cpu; }
@@ -93,9 +115,11 @@ namespace KbdLight
 
     static class Fx
     {
-        public static readonly string[] Names = { "Rainbow", "Pulse", "Heartbeat", "Candle", "Fire", "Aurora", "Lightning", "Police", "Sunrise", "Gradient", "Keyframes", "CPU load", "CPU temperature", "RAM use", "Battery level", "Typing", "Music (audio level)", "Mic in use", "Time of day", "Strobe soft" };
-        public static readonly string[] Help = {
+        static readonly string[] Names0 = { "Rainbow", "Pulse", "Heartbeat", "Candle", "Fire", "Aurora", "Lightning", "Police", "Sunrise", "Gradient", "Keyframes", "CPU load", "CPU temperature", "RAM use", "Battery level", "Typing", "Music (audio level)", "Mic in use", "Time of day", "Strobe soft" };
+        static readonly string[] Help0 = {
             "Colours flow around the colour wheel.", "Fades your colour in and out smoothly.", "Two quick beats then a rest, like a heartbeat.", "Warm flickering candle light.", "Orange and red flames.", "Slow green, blue and purple waves.", "Dark with random white flashes.", "Red and blue alternating.", "Slowly warms from dark red to daylight white over the minutes you set.", "Moves smoothly between colour 1 and colour 2.", "Plays your own list of colours (Reactive tab).", "Green when the processor is idle, red when it is busy.", "Green when cool, red when hot (falls back to CPU load if the laptop hides its temperature).", "Green when memory is free, red when it is full.", "Red when the battery is low, green when full; slow pulse while charging.", "Dim until you type, then flashes with colour 2 and fades. Only the moment of a key press is used, never which key.", "Brightness and colour follow the sound playing on the laptop.", "Red pulse while any app uses the microphone.", "Warm in the morning, white at noon, orange in the evening, deep red at night.", "Soft on/off blink." };
+        public static readonly string[] Names = Cat(Names0, Fx2.Names); public static readonly string[] Help = Cat(Help0, Fx2.Help);
+        static string[] Cat(string[] a, string[] b) { string[] r = new string[a.Length + b.Length]; a.CopyTo(r, 0); b.CopyTo(r, a.Length); return r; }
         static Random rnd = new Random(); static double flashUntil, flashFrom; static double smoothAudio, smoothCand = 0.6; public static double EffStart;
         static double Cv(double x, int curve) { if (x < 0) x = 0; if (x > 1) x = 1; if (curve == 1) return x; if (curve == 2) return x * x * (3 - 2 * x) * (3 - 2 * x) * 0 + x * x * x * (x * (x * 6 - 15) + 10); return (1 - Math.Cos(Math.PI * x)) / 2; }
         public static Color Hsv(double h, double s, double v) { h = ((h % 360) + 360) % 360; int hi = (int)(h / 60) % 6; double f = h / 60 - Math.Floor(h / 60); int vv = (int)(v * 255), p = (int)(v * (1 - s) * 255), q = (int)(v * (1 - f * s) * 255), t = (int)(v * (1 - (1 - f) * s) * 255); switch (hi) { case 0: return Color.FromArgb(vv, t, p); case 1: return Color.FromArgb(q, vv, p); case 2: return Color.FromArgb(p, vv, t); case 3: return Color.FromArgb(p, q, vv); case 4: return Color.FromArgb(t, p, vv); default: return Color.FromArgb(vv, p, q); } }
@@ -134,6 +158,7 @@ namespace KbdLight
                 case "Time of day": { double h = DateTime.Now.TimeOfDay.TotalHours; Color[] c = { Color.FromArgb(40, 0, 20), Color.FromArgb(255, 150, 60), Color.FromArgb(220, 240, 255), Color.FromArgb(255, 120, 30), Color.FromArgb(40, 0, 20) }; double[] at = { 0, 7, 13, 19, 24 }; if (h >= 22) return Lerp(c[3], c[4], (h - 19) / 5.0 * 0 + (h - 22) / 2.0); for (int i = 0; i < 4; i++) if (h < at[i + 1]) return Lerp(c[i], c[i + 1], (h - at[i]) / (at[i + 1] - at[i])); return c[0]; }
                 case "Strobe soft": return ((int)(t * sp * 0.6)) % 2 == 0 ? s.C1 : Scale(s.C1, 0.05);
             }
+            if (Fx2.Has(fx)) return Fx2.Eval(s, fx, t);
             return s.C1;
         }
     }

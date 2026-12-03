@@ -1,0 +1,21 @@
+name: t
+on: [push]
+jobs:
+  t:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: dotnet build KbdLight.csproj -c Release -o out
+      - shell: pwsh
+        run: |
+          $p = Start-Process out\KbdLight.exe -ArgumentList "--selftest" -PassThru
+          if (-not $p.WaitForExit(30000)) { Write-Host "RESULT TIMEOUT"; $p | Stop-Process -Force }
+          Get-Content "$env:TEMP\kbdlight-selftest.txt" | ForEach-Object { Write-Host "RESULT> $_" }
+          $p = Start-Process out\KbdLight.exe -ArgumentList "--shot","$pwd\shot.png" -PassThru
+          if (-not $p.WaitForExit(30000)) { Write-Host "RESULT shot TIMEOUT"; $p | Stop-Process -Force }
+          Write-Host "RESULT shot exists=$(Test-Path shot.png)"
+          $p = Start-Process out\KbdLight.exe -PassThru; Start-Sleep 6; Write-Host "RESULT gui-alive=$(-not $p.HasExited)"; $p | Stop-Process -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shot
+          path: shot.png

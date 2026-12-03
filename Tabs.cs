@@ -85,7 +85,6 @@ namespace KbdLight
             keysBox = new TextBox(); keysBox.Multiline = true; keysBox.Left = 12; keysBox.Top = y; keysBox.Width = 400; keysBox.Height = 110; keysBox.ScrollBars = ScrollBars.Vertical; keysBox.Text = Cfg.S("keys", "#FF0000,1|#0000FF,1|#00FF00,1").Replace("|", "\r\n"); re.Controls.Add(keysBox);
             Bt(re, "Save and play", 422, y, 130, delegate { Cfg.Set("keys", keysBox.Text.Replace("\r\n", "|").Replace("\n", "|")); Cfg.Save(); SetFx("Keyframes"); }); y += 120;
             Chk(re, "Fade between steps", "keyfade", true, y, 300);
-            Hd(re, "", 12, 0);
 
             y = 10;
             Hd(pr, "Profiles (saved looks)", 12, y); y += 26;
@@ -112,7 +111,7 @@ namespace KbdLight
             Hd(op, "Behaviour", 12, y); y += 24;
             Chk(op, "Closing the window keeps KbdLight in the tray", "closetotray", true, y, 450); y += 26;
             Chk(op, "Dim to half on battery", "batdim", false, y, 300); y += 26;
-            Chk(op, "Caps Lock turns the lights to this colour", "capsind", false, y, 400); ColBtn(op, "Caps colour...", 400, y, "ccr", "ccg", "ccb", Color.White); y += 36;
+            Chk(op, "Caps Lock turns the lights to this colour", "capsind", false, y, 400); y += 28; ColBtn(op, "Caps colour...", 12, y, "ccr", "ccg", "ccb", Color.White); y += 40;
             Sld(op, "Switch off after idle (minutes, 0 = never)", "idleoff", 0, 60, 0, y); y += 40;
             Hd(op, "Reset", 12, y); y += 24;
             Bt(op, "Reset all KbdLight settings", 12, y, 220, delegate { if (MessageBox.Show("Reset every KbdLight setting and profile to default?", "KbdLight", MessageBoxButtons.OKCancel) == DialogResult.OK) { SetFx(""); Cfg.D.Clear(); Cfg.Save(); LoadUi(); Atk.Brightness(3); Atk.Rgb(0, Color.White, 0xeb); status.Text = "All settings reset. Lights set to white."; } });

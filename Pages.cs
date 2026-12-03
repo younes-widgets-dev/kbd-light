@@ -137,10 +137,10 @@ namespace KbdLight
             pg.Controls.Add(c3);
 
             Stk c4 = Card("Quick app effects", "تأثيرات سريعة"); Flow f = new Flow(Th.Dp(8), Th.Dp(40)); foreach (string n in new[] { "Rainbow", "Pulse", "Police", "Fire" }) { string nn = n; Btn b = B(n, delegate { SetFx(nn); }); b.Width = b.NaturalW(); f.Controls.Add(b); }
-            Btn stop = B("Stop animation  |  إيقاف", delegate { SetFx(""); status.Text = "Animation stopped."; }, 3); stop.Width = stop.NaturalW(); f.Controls.Add(stop); c4.Controls.Add(f);
+            Btn stop = B("Stop  |  إيقاف", delegate { SetFx(""); status.Text = "Animation stopped."; }, 3); stop.Width = stop.NaturalW(); f.Controls.Add(stop); c4.Controls.Add(f);
             Sld sw = S(c4, "Animation speed  |  سرعة التحريك", "fxspeed", 1, 10, 5); c4.Controls.Add(Note("More than 60 effects are on the Effects tab.")); pg.Controls.Add(c4);
 
-            Stk c5 = Card("Keep the lights on when", "إبقاء الإضاءة عند"); Flow pf = new Flow(Th.Dp(8), Th.Dp(34)); Tgl tb = new Tgl("Starting up", Cfg.B("boot", true)), ta = new Tgl("Awake", Cfg.B("awake", true)), ts = new Tgl("Sleeping", Cfg.B("sleep", false)), th = new Tgl("Shut down", Cfg.B("shut", false));
+            Stk c5 = Card("Keep the lights on when", "إبقاء الإضاءة عند"); Flow pf = new Flow(Th.Dp(8), Th.Dp(34)); Tgl tb = new Tgl("Starting up", Cfg.B("boot", true)), ta = new Tgl("Awake", Cfg.B("awake", true)), ts = new Tgl("Sleeping", Cfg.B("sleep", false)), th = new Tgl("Shut down", Cfg.B("shut", false)); foreach (Tgl q0 in new Tgl[] { tb, ta, ts, th }) q0.Width = q0.NaturalW();
             foreach (var pair in new[] { new KeyValuePair<Tgl, string>(tb, "boot"), new KeyValuePair<Tgl, string>(ta, "awake"), new KeyValuePair<Tgl, string>(ts, "sleep"), new KeyValuePair<Tgl, string>(th, "shut") }) { Tgl t = pair.Key; string k = pair.Value; t.Width = t.NaturalW(); t.Changed += delegate { Cfg.Set(k, t.Checked); Cfg.Save(); }; pf.Controls.Add(t); ControlCount++; }
             c5.Controls.Add(pf); c5.Controls.Add(Rw(B("Apply power-state setting  |  تطبيق", delegate { status.Text = Atk.Power(tb.Checked, ta.Checked, ts.Checked, th.Checked) ? "Power-state setting sent." : "Failed: " + Atk.Last; })));
             startupT = new Tgl("Apply my colour and effect when I sign in to Windows  |  عند تسجيل الدخول", Startup()); startupT.Changed += delegate { SetStartup(startupT.Checked); Cfg.Save(); }; c5.Controls.Add(startupT); ControlCount++;

@@ -1,0 +1,26 @@
+name: shots
+on: [push]
+jobs:
+  s:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: dotnet build KbdLight.csproj -c Release -o out
+      - shell: pwsh
+        run: |
+          Remove-Item "$env:APPDATA\KbdLight" -Recurse -Force -ErrorAction SilentlyContinue
+          $env:KBD_DRY = "1"
+          foreach ($sc in @("1.0","1.25","1.5","1.75")) {
+            $env:KBD_SCALE = $sc
+            $p = Start-Process out\KbdLight.exe -ArgumentList "--shot","$pwd\shot$sc" -PassThru
+            if (-not $p.WaitForExit(80000)) { Write-Host "RESULT shot scale=$sc TIMEOUT"; $p | Stop-Process -Force }
+            if (Test-Path "$pwd\shot$($sc)_dbg.txt") { Get-Content "$pwd\shot$($sc)_dbg.txt" | ForEach-Object { Write-Host "DBG $sc $_" } }
+            if (Test-Path "$pwd\shot$($sc)_layout.txt") { Get-Content "$pwd\shot$($sc)_layout.txt" | ForEach-Object { Write-Host "RESULT> scale $sc $_" } }
+            if (Test-Path "$env:APPDATA\KbdLight\crash.txt") { Get-Content "$env:APPDATA\KbdLight\crash.txt" | Select-Object -First 12 | ForEach-Object { Write-Host "CRASH $_" } }
+          }
+          Write-Host "RESULT shots=$((Get-ChildItem shot*.png).Count)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shot*.png

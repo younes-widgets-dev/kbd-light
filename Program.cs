@@ -18,7 +18,7 @@ namespace KbdLight
             if (a.Length > 0 && a[0] == "--armtest") { Tests.Arm(); return; }
             bool created; Mutex mx = new Mutex(true, "KbdLight_Single", out created); EventWaitHandle ev = new EventWaitHandle(false, EventResetMode.AutoReset, "KbdLight_Show");
             if (!created) { try { ev.Set(); } catch { } return; }
-            Application.EnableVisualStyles(); Cfg.Load();
+            Application.EnableVisualStyles(); Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException); Application.ThreadException += delegate (object so, ThreadExceptionEventArgs te) { try { MainForm.Dbg("THREAD EXCEPTION " + te.Exception); Directory.CreateDirectory(Cfg.Dir); File.AppendAllText(Path.Combine(Cfg.Dir, "crash.txt"), DateTime.Now + " " + te.Exception + "\n"); } catch { } }; Cfg.Load();
             if (a.Length > 1 && a[0] == "--shot")
             {
                 Thread main = Thread.CurrentThread; string dbg = a[1] + "_dbg.txt"; MainForm.DbgFile = dbg;
@@ -55,7 +55,7 @@ namespace KbdLight
             var res = ArmCtl.ResumeCmds(); ArmCtl.Exec(res); Thread.Sleep(2500);
             o.AppendLine("RESULT arm after-resume " + Q("ArmouryCrateServiceZzTest") + " | lighting-start=" + RegStart("LightingService") + " paused=" + ArmCtl.Paused);
             { var pc = ArmCtl.PauseCmds(true); ArmCtl.Exec(pc); Thread.Sleep(2500); o.AppendLine("RESULT arm persist-pause " + Q("ArmouryCrateServiceZzTest") + " lighting-start=" + RegStart("LightingService") + " atk-dummy-start=" + RegStart("ATKWMIACPIIOZzTest")); ArmCtl.Exec(ArmCtl.ResumeCmds()); Thread.Sleep(2500); o.AppendLine("RESULT arm persist-resume " + Q("ArmouryCrateServiceZzTest") + " lighting-start=" + RegStart("LightingService") + " paused=" + ArmCtl.Paused); 
-              Atk2("sc.exe", "stop ArmouryCrateServiceZzTest"); Thread.Sleep(1500); var pc2 = ArmCtl.PauseCmds(false); ArmCtl.Exec(pc2); Cfg.Set("arm.paused", "1"); var ar = ArmCtl.AutoResume(); o.AppendLine("RESULT arm auto-resume-steps-when-not-persist=" + ar.Count + " allowlist=" + string.Join(",", ArmCtl.Allow)); Cfg.Set("arm.paused", "0"); }
+              var pc2 = ArmCtl.PauseCmds(false); ArmCtl.Exec(pc2); Thread.Sleep(2000); string stp = Q("ArmouryCrateServiceZzTest"); var ar = ArmCtl.AutoResume(); ArmCtl.Exec(ar); Thread.Sleep(2500); o.AppendLine("RESULT arm nonpersist-paused " + stp + " then auto-resume " + Q("ArmouryCrateServiceZzTest"));  o.AppendLine("RESULT arm auto-resume-steps-when-not-persist=" + ar.Count + " allowlist=" + string.Join(",", ArmCtl.Allow)); Cfg.Set("arm.paused", "0"); }
             foreach (string n in names) Atk2("sc.exe", "stop " + n); Thread.Sleep(1500); foreach (string n in names) Atk2("sc.exe", "delete " + n);
             try { pr.Kill(); } catch { }
             File.WriteAllText(Path.Combine(Path.GetTempPath(), "kbdlight-arm.txt"), o.ToString());

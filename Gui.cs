@@ -71,15 +71,15 @@ namespace KbdLight
     {
         public List<double> Ws = new List<double>(); public int Gap;
         public Row(int gap) { Gap = gap; SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer, true); BackColor = Color.Transparent; }
-        public void Add(Control c, double weight) { Controls.Add(c); Ws.Add(weight); }
+        public void Add(Control c, double weight) { Ws.Add(weight); Controls.Add(c); }
         int[] Widths(int w)
         {
-            int n = Controls.Count; int[] r = new int[n]; double fixedSum = 0, wsum = 0; int vis = 0; for (int i = 0; i < n; i++) { if (!Controls[i].Visible) continue; vis++; if (Ws[i] < 0) fixedSum += -Ws[i]; else wsum += Ws[i]; }
+            int n = Math.Min(Controls.Count, Ws.Count); int[] r = new int[Controls.Count]; double fixedSum = 0, wsum = 0; int vis = 0; for (int i = 0; i < n; i++) { if (!Controls[i].Visible) continue; vis++; if (Ws[i] < 0) fixedSum += -Ws[i]; else wsum += Ws[i]; }
             double free = Math.Max(0, w - fixedSum - Gap * Math.Max(0, vis - 1)); for (int i = 0; i < n; i++) { if (!Controls[i].Visible) continue; r[i] = Ws[i] < 0 ? (int)-Ws[i] : (wsum > 0 ? (int)(free * Ws[i] / wsum) : 0); }
             return r;
         }
-        public int HeightFor(int w) { int[] ws = Widths(w); int h = 0; for (int i = 0; i < Controls.Count; i++) if (Controls[i].Visible) h = Math.Max(h, Stk.H(Controls[i], ws[i])); return h; }
-        protected override void OnLayout(LayoutEventArgs e) { int[] ws = Widths(Width); int x = 0; for (int i = 0; i < Controls.Count; i++) { Control c = Controls[i]; if (!c.Visible) continue; int h = Stk.H(c, ws[i]); c.SetBounds(x, 0, ws[i], Height >= h ? h : h); x += ws[i] + Gap; } }
+        public int HeightFor(int w) { int[] ws = Widths(w); int h = 0; for (int i = 0; i < Math.Min(Ws.Count, Controls.Count); i++) if (Controls[i].Visible) h = Math.Max(h, Stk.H(Controls[i], ws[i])); return h; }
+        protected override void OnLayout(LayoutEventArgs e) { int[] ws = Widths(Width); int x = 0; for (int i = 0; i < Math.Min(Ws.Count, Controls.Count); i++) { Control c = Controls[i]; if (!c.Visible) continue; int h = Stk.H(c, ws[i]); c.SetBounds(x, 0, ws[i], Height >= h ? h : h); x += ws[i] + Gap; } }
         protected override void OnMouseWheel(MouseEventArgs e) { Scr.Wheel(this, e.Delta); }
     }
 

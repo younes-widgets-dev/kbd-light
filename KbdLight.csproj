@@ -9,5 +9,5 @@
     <Optimize>true</Optimize>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
-  <ItemGroup><Reference Include="System.Windows.Forms" /><Reference Include="System.Drawing" /></ItemGroup>
+  <ItemGroup><Reference Include="System.Windows.Forms" /><Reference Include="System.Drawing" /><Reference Include="System.Management" /></ItemGroup>
 </Project>

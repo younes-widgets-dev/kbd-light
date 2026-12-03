@@ -8,14 +8,27 @@ jobs:
       - run: dotnet build KbdLight.csproj -c Release -o out
       - shell: pwsh
         run: |
+          $env:KBD_DRY = "1"
+          Remove-Item "$env:APPDATA\KbdLight" -Recurse -Force -ErrorAction SilentlyContinue
           $p = Start-Process out\KbdLight.exe -ArgumentList "--selftest" -PassThru
-          if (-not $p.WaitForExit(30000)) { Write-Host "RESULT TIMEOUT"; $p | Stop-Process -Force }
+          if (-not $p.WaitForExit(60000)) { Write-Host "RESULT selftest TIMEOUT"; $p | Stop-Process -Force }
           Get-Content "$env:TEMP\kbdlight-selftest.txt" | ForEach-Object { Write-Host "RESULT> $_" }
-          $p = Start-Process out\KbdLight.exe -ArgumentList "--shot","$pwd\shot.png" -PassThru
-          if (-not $p.WaitForExit(30000)) { Write-Host "RESULT shot TIMEOUT"; $p | Stop-Process -Force }
-          Write-Host "RESULT shot exists=$(Test-Path shot.png)"
-          $p = Start-Process out\KbdLight.exe -PassThru; Start-Sleep 6; Write-Host "RESULT gui-alive=$(-not $p.HasExited)"; $p | Stop-Process -Force
+          $p = Start-Process out\KbdLight.exe -ArgumentList "--shot","$pwd\shot" -PassThru
+          if (-not $p.WaitForExit(60000)) { Write-Host "RESULT shot TIMEOUT"; $p | Stop-Process -Force }
+          Write-Host "RESULT shots=$((Get-ChildItem shot_*.png).Count)"
+          # tray run with an effect, measure idle cost
+          Remove-Item "$env:APPDATA\KbdLight" -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item "$env:APPDATA\KbdLight" -ItemType Directory | Out-Null
+          Set-Content "$env:APPDATA\KbdLight\settings.ini" @("fx=Rainbow","fxspeed=5","tick=100","maxcps=8")
+          foreach ($fxn in @("Rainbow","Pulse","CPU load","Typing","Music (audio level)")) {
+            Set-Content "$env:APPDATA\KbdLight\settings.ini" @("fx=$fxn","fxspeed=5","tick=100","maxcps=8")
+            $p = Start-Process out\KbdLight.exe -ArgumentList "--apply" -PassThru
+            Start-Sleep 6; $p.Refresh(); $c0 = $p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 20; $p.Refresh(); $c1 = $p.TotalProcessorTime.TotalMilliseconds
+            $calls = if (Test-Path "$env:APPDATA\KbdLight\dry.txt") { Get-Content "$env:APPDATA\KbdLight\dry.txt" } else { "n/a" }
+            Write-Host "RESULT tray fx=$fxn alive=$(-not $p.HasExited) cpu%=$([math]::Round(($c1-$c0)/20000*100,2)) ws=$([math]::Round($p.WorkingSet64/1MB,1))MB private=$([math]::Round($p.PrivateMemorySize64/1MB,1))MB dryCalls=$calls"
+            $p | Stop-Process -Force; Start-Sleep 1
+          }
       - uses: actions/upload-artifact@v4
         with:
-          name: shot
-          path: shot.png
+          name: shots
+          path: shot_*.png

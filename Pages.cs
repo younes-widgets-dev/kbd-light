@@ -25,10 +25,10 @@ namespace KbdLight
                 new[]{"Disco","ديسكو","wheel","Party"}, new[]{"Candy","حلوى","heart","Party"}, new[]{"Neon","نيون","light","Party"}, new[]{"Christmas","كريسماس","tree","Party"}, new[]{"Valentine","فالنتاين","heart","Party"}, new[]{"Matrix","ماتريكس","key","Party"}, new[]{"Sonar","سونار","ripple","Party"},
                 new[]{"CPU load","حمل المعالج","bars","Reactive"}, new[]{"CPU temperature","حرارة المعالج","temp","Reactive"}, new[]{"RAM use","استخدام الذاكرة","bars","Reactive"}, new[]{"Battery level","مستوى البطارية","bars","Reactive"}, new[]{"Typing","الكتابة","key","Reactive"}, new[]{"Mic in use","الميكروفون","note","Reactive"}
             };
-            foreach (var x in a) cat.Add(E(x[0], x[1], x[2], x[3]));
+            foreach (var x in a) if (!Fx.IsHidden(x[0])) cat.Add(E(x[0], x[1], x[2], x[3]));
             return cat;
         }
-        public static List<string> MissingFromCatalogue() { List<string> l = new List<string>(); var c = Catalogue(); foreach (string n in Fx.Names) if (!c.Exists(x => x.Name == n && x.Hw < 0)) l.Add(n); return l; }
+        public static List<string> MissingFromCatalogue() { List<string> l = new List<string>(); var c = Catalogue(); foreach (string n in Fx.Visible) if (!c.Exists(x => x.Name == n && x.Hw < 0)) l.Add(n); return l; }
 
         // ---- build blocks
         Dictionary<string, List<Control>> optRows = new Dictionary<string, List<Control>>();
@@ -138,7 +138,7 @@ namespace KbdLight
 
             Stk c4 = Card("Quick app effects", "تأثيرات سريعة"); Flow f = new Flow(Th.Dp(8), Th.Dp(40)); foreach (string n in new[] { "Rainbow", "Pulse", "Police", "Fire" }) { string nn = n; Btn b = B(n, delegate { SetFx(nn); }); b.Width = b.NaturalW(); f.Controls.Add(b); }
             Btn stop = B("Stop  |  إيقاف", delegate { SetFx(""); status.Text = "Animation stopped."; }, 3); stop.Width = stop.NaturalW(); f.Controls.Add(stop); c4.Controls.Add(f);
-            Sld sw = S(c4, "Animation speed  |  سرعة التحريك", "fxspeed", 1, 10, 5); c4.Controls.Add(Note("More than 60 effects are on the Effects tab.")); pg.Controls.Add(c4);
+            Sld sw = S(c4, "Animation speed  |  سرعة التحريك", "fxspeed", 1, 10, 5); c4.Controls.Add(Note("More effects are on the Effects tab.")); pg.Controls.Add(c4);
 
             Stk c5 = Card("Keep the lights on when", "إبقاء الإضاءة عند"); Flow pf = new Flow(Th.Dp(8), Th.Dp(34)); Tgl tb = new Tgl("Starting up", Cfg.B("boot", true)), ta = new Tgl("Awake", Cfg.B("awake", true)), ts = new Tgl("Sleeping", Cfg.B("sleep", false)), th = new Tgl("Shut down", Cfg.B("shut", false)); foreach (Tgl q0 in new Tgl[] { tb, ta, ts, th }) q0.Width = q0.NaturalW();
             foreach (var pair in new[] { new KeyValuePair<Tgl, string>(tb, "boot"), new KeyValuePair<Tgl, string>(ta, "awake"), new KeyValuePair<Tgl, string>(ts, "sleep"), new KeyValuePair<Tgl, string>(th, "shut") }) { Tgl t = pair.Key; string k = pair.Value; t.Width = t.NaturalW(); t.Changed += delegate { Cfg.Set(k, t.Checked); Cfg.Save(); }; pf.Controls.Add(t); ControlCount++; }
@@ -178,7 +178,7 @@ namespace KbdLight
         class Preset { public string Name, Ar, Fx; public string[] KV; public Preset(string n, string ar, string fx, params string[] kv) { Name = n; Ar = ar; Fx = fx; KV = kv; } }
         static readonly Preset[] Presets = {
             new Preset("Gaming red", "أحمر للألعاب", "", "r=255", "g=0", "b=0", "mode=0", "bright=3"), new Preset("Chill ocean", "محيط هادئ", "Ocean", "fxspeed=3"), new Preset("Focus white", "تركيز أبيض", "", "r=255", "g=244", "b=229", "mode=0", "bright=2"),
-            new Preset("Party", "حفلة", "Disco", "fxspeed=8", "fxrand=80", "fxtrans=2"), new Preset("Movie night", "ليلة فيلم", "Starry night", "fxspeed=3"), new Preset("Sunset", "غروب", "Sunset", "fxspeed=3"),
+            new Preset("Party", "حفلة", "Disco", "fxspeed=8", "fxrand=80", "fxtrans=2"), new Preset("Movie night", "ليلة فيلم", "Aurora", "fxspeed=3"), new Preset("Sunset", "غروب", "Sunset", "fxspeed=3"),
             new Preset("Music reactive", "تفاعل مع الموسيقى", "Immersion", "imsens=25", "imdecay=20", "immode=2"), new Preset("Screen sync (experimental)", "مزامنة الشاشة", "Adaptive Color", "adrate=3"), new Preset("Coder green", "أخضر المبرمج", "Matrix", "fxspeed=4"),
             new Preset("Calm purple pulse", "نبض بنفسجي", "Breathe 2 colours", "r=70", "g=40", "b=255", "c2r=200", "c2g=40", "c2b=255", "fxspeed=3")
         };
@@ -190,7 +190,7 @@ namespace KbdLight
             Stk cf = Card("Find an effect", "ابحث عن تأثير"); searchF = new Field(""); catC = new Choice(new[] { "All", "Armoury", "Keyboard", "Classic", "Nature", "Party", "Reactive" }, 0); countL = new Lbl("", 13, false, Th.Dim);
             cf.Controls.Add(new Lbl("Search by name (English or Arabic)  |  بحث", 13, false, Th.Dim)); cf.Controls.Add(searchF); cf.Controls.Add(catC); cf.Controls.Add(countL); ControlCount += 2; searchF.T.TextChanged += delegate { FilterTiles(); }; catC.Changed += delegate { FilterTiles(); }; pg.Controls.Add(cf);
 
-            Stk ct = Card("Effects", "التأثيرات"); ct.Controls.Add(Note("Armoury Crate's effects are all here, plus more. The first four tiles run inside the keyboard. All other tiles are drawn by this app (they run while it is open, also in the tray). UNTESTED on your keyboard.", true));
+            Stk ct = Card("Effects", "التأثيرات"); ct.Controls.Add(Note("Your keyboard has ONE lighting zone (one colour for all keys), so every effect here changes the colour of the whole keyboard over time. Effects that need separate keys or zones (waves, comets, rain, ripples) are not offered. The first four tiles run inside the keyboard. All other tiles are drawn by this app (they run while it is open, also in the tray). Not yet tested on your keyboard.", true));
             tileGrid = new Grid(Th.Dp(118), Th.Dp(104), Th.Dp(10)); foreach (EffInfo e in Catalogue()) { EffInfo ee = e; Tile t = new Tile(e.Name, e.Ar, e.Icon); t.Tag = e; t.Pressed += delegate { PickTile(ee); }; tiles.Add(t); tileGrid.Controls.Add(t); ControlCount++; }
             ct.Controls.Add(tileGrid); pg.Controls.Add(ct);
 
@@ -215,7 +215,7 @@ namespace KbdLight
             Stk cc = Card("Smoothness and CPU use", "النعومة واستهلاك المعالج"); S(cc, "Update every  |  التحديث كل", "tick", 40, 500, 100, " ms"); S(cc, "Max colour changes per second  |  أقصى تغييرات في الثانية", "maxcps", 1, 30, 8); cc.Controls.Add(Note("Lower numbers = smoother but more CPU. Colour changes smaller than a few steps are skipped, so a steady colour uses almost no CPU.")); pg.Controls.Add(cc);
             scr.Fit(); return scr;
         }
-        void StepFx(int d) { string[] n = Fx.Names; int i = Array.IndexOf(n, Cfg.S("fx", "")); i = i < 0 ? (d > 0 ? 0 : n.Length - 1) : (i + d + n.Length) % n.Length; SetFx(n[i]); }
+        void StepFx(int d) { string[] n = Fx.Visible; int i = Array.IndexOf(n, Cfg.S("fx", "")); i = i < 0 ? (d > 0 ? 0 : n.Length - 1) : (i + d + n.Length) % n.Length; SetFx(n[i]); }
 
         Scr PgReactive()
         {
@@ -234,12 +234,12 @@ namespace KbdLight
             Stk c1 = Card("Effect playlist", "قائمة تشغيل التأثيرات"); c1.Controls.Add(Note("Plays effects one after another and fades between them. One step per line: Effect name, seconds. Example: Aurora,20"));
             Field pl = new Field(Cfg.S("playlist", "Aurora,20|Ocean,20|Sunset,20").Replace("|", "\r\n"), 8); c1.Controls.Add(pl); ControlCount++; Lbl cnt = new Lbl("", 13, false, Th.Dim); c1.Controls.Add(cnt);
             Action upd = delegate { int n = Fx2.ParsePlay(pl.T.Text.Replace("\r\n", "|")).Count; cnt.Text = n + " valid step(s)."; }; pl.T.TextChanged += delegate { upd(); }; upd();
-            Pick add = new Pick(Fx.Names, 0); Choice dur = new Choice(new[] { "10 s", "20 s", "30 s", "60 s" }, 1); c1.Controls.Add(new Lbl("Add a step  |  أضف خطوة", 13, false, Th.Dim)); c1.Controls.Add(add); c1.Controls.Add(dur); ControlCount += 2;
-            c1.Controls.Add(Rw(B("Add step  |  إضافة", delegate { string[] s = { "10", "20", "30", "60" }; string cur = pl.T.Text.TrimEnd(); string line = Fx.Names[add.Selected] + "," + s[dur.Selected]; if (Fx.Names[add.Selected] == "Playlist") return; pl.T.Text = (cur == "" ? "" : cur + "\r\n") + line; }), B("Save and play  |  احفظ وشغل", delegate { Cfg.Set("playlist", pl.T.Text.Replace("\r\n", "|").Replace("\n", "|")); Cfg.Save(); SetFx("Playlist"); }, 1), B("Stop  |  إيقاف", delegate { SetFx(""); }, 3)));
+            Pick add = new Pick(Fx.Visible, 0); Choice dur = new Choice(new[] { "10 s", "20 s", "30 s", "60 s" }, 1); c1.Controls.Add(new Lbl("Add a step  |  أضف خطوة", 13, false, Th.Dim)); c1.Controls.Add(add); c1.Controls.Add(dur); ControlCount += 2;
+            c1.Controls.Add(Rw(B("Add step  |  إضافة", delegate { string[] s = { "10", "20", "30", "60" }; string cur = pl.T.Text.TrimEnd(); string line = Fx.Visible[add.Selected] + "," + s[dur.Selected]; if (Fx.Visible[add.Selected] == "Playlist") return; pl.T.Text = (cur == "" ? "" : cur + "\r\n") + line; }), B("Save and play  |  احفظ وشغل", delegate { Cfg.Set("playlist", pl.T.Text.Replace("\r\n", "|").Replace("\n", "|")); Cfg.Save(); SetFx("Playlist"); }, 1), B("Stop  |  إيقاف", delegate { SetFx(""); }, 3)));
             S(c1, "Crossfade between steps  |  تلاشي بين الخطوات", "fxtrans", 0, 100, 20, " s", null, delegate (int v) { return (v / 10.0).ToString("0.0") + " s"; }); pg.Controls.Add(c1);
             Stk c2 = Card("Ready-made playlists", "قوائم جاهزة"); Grid g = new Grid(Th.Dp(220), Th.Dp(40), Th.Dp(8));
-            foreach (var p in new[] { new KeyValuePair<string, string>("Chill  |  هادئ", "Aurora,30|Ocean,30|Sunset,30|Starry night,30"), new KeyValuePair<string, string>("Party  |  حفلة", "Disco,20|Rainbow pulse,20|Laser,15|Neon,20"), new KeyValuePair<string, string>("Nature  |  طبيعة", "Forest,30|Rain,30|Campfire,30|Ice,30"), new KeyValuePair<string, string>("Night  |  ليل", "Starry night,40|Moon,10") })
-            { string txt = p.Value; if (txt.Contains("Moon")) txt = "Starry night,40|Sonar,20|Candle,30"; g.Controls.Add(B(p.Key, delegate { pl.T.Text = txt.Replace("|", "\r\n"); })); }
+            foreach (var p in new[] { new KeyValuePair<string, string>("Chill  |  هادئ", "Aurora,30|Ocean,30|Sunset,30|Ice,30"), new KeyValuePair<string, string>("Party  |  حفلة", "Disco,20|Rainbow pulse,20|Laser,15|Neon,20"), new KeyValuePair<string, string>("Nature  |  طبيعة", "Forest,30|Fire,30|Campfire,30|Ice,30"), new KeyValuePair<string, string>("Night  |  ليل", "Aurora,40|Moon,10") })
+            { string txt = p.Value; if (txt.Contains("Moon")) txt = "Aurora,40|Ice,20|Candle,30"; g.Controls.Add(B(p.Key, delegate { pl.T.Text = txt.Replace("|", "\r\n"); })); }
             c2.Controls.Add(g); pg.Controls.Add(c2); scr.Fit(); return scr;
         }
 
@@ -263,8 +263,6 @@ namespace KbdLight
             Stk c2 = Card("Behaviour", "السلوك"); Tg(c2, "Closing the window keeps KbdLight in the tray  |  الإغلاق يبقيه في الدرج", "closetotray", true); Tg(c2, "Dim to half on battery  |  تعتيم على البطارية", "batdim", false); Tg(c2, "Caps Lock turns the lights to a chosen colour  |  كابس لوك", "capsind", false); ColorRow(c2, "Caps colour  |  لون كابس", "ccr", "ccg", "ccb", Color.White); S(c2, "Switch off after idle (0 = never)  |  إطفاء عند الخمول", "idleoff", 0, 60, 0, " min"); pg.Controls.Add(c2);
             Stk c3 = Card("Armoury Crate (pause, not uninstall)", "أرموري كرات (إيقاف مؤقت)"); armSt = new Lbl(ArmCtl.Describe(), 13, false, Th.Accent2); c3.Controls.Add(armSt); c3.Controls.Add(Note(ArmCtl.Warning, true)); Tgl persist = new Tgl(ArmCtl.PersistText, ArmCtl.Persist); c3.Controls.Add(persist); ControlCount++;
             c3.Controls.Add(Rw(B("Pause Armoury Crate  |  إيقاف مؤقت", delegate { armSt.Text = ArmCtl.Paused ? "Already paused." : "Working..."; Application.DoEvents(); if (!ArmCtl.Paused) { ArmCtl.Exec(ArmCtl.PauseCmds(persist.Checked)); Thread.Sleep(1500); armSt.Text = ArmCtl.Describe(); } }), B("Resume Armoury Crate  |  استئناف", delegate { armSt.Text = "Working..."; Application.DoEvents(); ArmCtl.Exec(ArmCtl.ResumeCmds()); Thread.Sleep(2500); armSt.Text = ArmCtl.Describe(); }, 1))); pg.Controls.Add(c3);
-            Stk c4 = Card("Experiments", "تجارب"); c4.Controls.Add(Note("Armoury Crate offers a native Rainbow mode, but the keyboard-lighting tool g-helper only offers it for per-key and multi-zone keyboards, not for 1-zone TUF ones. This button sends mode 3 once. It may do nothing on your laptop. Use the app-made Rainbow effect for a rainbow that works.", true));
-            c4.Controls.Add(Rw(B("Try native Rainbow (mode 3)  |  جرّب", delegate { bool ok = Atk.Rgb(3, Cur(), 0xeb); status.Text = ok ? "Mode 3 accepted by the laptop. Look at the keyboard: is it a rainbow? (Press Apply to go back to a normal mode.)" : "Mode 3 was not accepted (" + Atk.Last + ")."; }))); pg.Controls.Add(c4);
             Stk c5 = Card("Reset", "إعادة الضبط"); c5.Controls.Add(Rw(B("Reset all KbdLight settings  |  إعادة ضبط كل شيء", delegate { if (MessageBox.Show("Reset every KbdLight setting and profile to default?", "KbdLight", MessageBoxButtons.OKCancel) == DialogResult.OK) { SetFx(""); Cfg.D.Clear(); Cfg.Save(); Atk.Brightness(3); Atk.Rgb(0, Color.White, 0xeb); lastSent = Color.White; RefreshUi(); status.Text = "All settings reset. Lights set to white."; } }, 3))); pg.Controls.Add(c5);
             scr.Fit(); return scr;
         }

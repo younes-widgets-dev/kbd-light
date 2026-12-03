@@ -49,7 +49,7 @@ namespace KbdLight
         void BuildMenu(ContextMenuStrip m)
         {
             m.Items.Clear(); m.Items.Add("Open Keyboard Light", null, delegate { ShowMain(); });
-            ToolStripMenuItem e = new ToolStripMenuItem("Effect"); e.DropDownItems.Add("None (hardware colour)", null, delegate { SetFx(""); Apply(); }); foreach (string n in Fx.Names) { string nn = n; ToolStripMenuItem it = new ToolStripMenuItem(n, null, delegate { SetFx(nn); }); it.Checked = Cfg.S("fx", "") == n; e.DropDownItems.Add(it); } m.Items.Add(e);
+            ToolStripMenuItem e = new ToolStripMenuItem("Effect"); e.DropDownItems.Add("None (hardware colour)", null, delegate { SetFx(""); Apply(); }); foreach (string n in Fx.Visible) { string nn = n; ToolStripMenuItem it = new ToolStripMenuItem(n, null, delegate { SetFx(nn); }); it.Checked = Cfg.S("fx", "") == n; e.DropDownItems.Add(it); } m.Items.Add(e);
             ToolStripMenuItem br = new ToolStripMenuItem("Brightness"); foreach (int p in new int[] { 25, 50, 75, 100 }) { int pp = p; br.DropDownItems.Add(pp + "%", null, delegate { Cfg.Set("fxbright", pp); Cfg.Set("bright", Math.Max(1, pp / 33)); Cfg.Save(); Engine.Update(); Atk.Brightness(Math.Max(1, pp / 33)); }); } m.Items.Add(br);
             ToolStripMenuItem pf = new ToolStripMenuItem("Profiles"); foreach (string n in ProfileNames()) { string nn = n; pf.DropDownItems.Add(n, null, delegate { ApplyProfile(nn); }); } if (pf.DropDownItems.Count == 0) pf.DropDownItems.Add("(none saved)").Enabled = false; m.Items.Add(pf);
             m.Items.Add(Engine.Paused ? "Resume effect" : "Pause effect", null, delegate { Engine.Paused = !Engine.Paused; });
@@ -103,7 +103,7 @@ namespace KbdLight
                 int id = (int)m.WParam;
                 if (id == 1) { lightsOff = !lightsOff; Engine.Paused = lightsOff; Atk.Brightness(lightsOff ? 0 : Cfg.I("bright", 3)); if (!lightsOff && Cfg.S("fx", "") == "") Apply(); }
                 else if (id == 2 || id == 3) { int v = Cfg.I("fxbright", 100) + (id == 2 ? 10 : -10); v = Math.Max(5, Math.Min(100, v)); Cfg.Set("fxbright", v); int hw = Math.Max(0, Math.Min(3, (int)Math.Round(v / 33.0))); Cfg.Set("bright", hw); Cfg.Save(); Engine.Update(); Atk.Brightness(hw); }
-                else if (id == 4) { int i = Array.IndexOf(Fx.Names, Cfg.S("fx", "")); SetFx(Fx.Names[(i + 1) % Fx.Names.Length]); }
+                else if (id == 4) { string[] vn = Fx.Visible; int i = Array.IndexOf(vn, Cfg.S("fx", "")); SetFx(vn[(i + 1) % vn.Length]); }
                 else if (id == 5) { List<string> l = ProfileNames(); if (l.Count > 0) { int i = l.IndexOf(Cfg.S("lastprof", "")); string n = l[(i + 1) % l.Count]; Cfg.Set("lastprof", n); ApplyProfile(n); } }
             }
             base.WndProc(ref m);

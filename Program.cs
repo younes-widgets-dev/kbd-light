@@ -107,8 +107,8 @@ namespace KbdLight
             Controls.Add(H("4. Extra animations (made by this app, experimental)", y)); y += 26;
             Label e = new Label(); e.Text = "The keyboard only has built-in effects above. These are drawn by the app by changing the colour many times a second, so they run only while this app is open."; e.Left = 12; e.Top = y; e.Width = 520; e.Height = 40; Controls.Add(e); y += 44;
             swSpeed = new TrackBar(); swSpeed.Minimum = 1; swSpeed.Maximum = 10; swSpeed.Value = 4; swSpeed.Left = 12; swSpeed.Top = y; swSpeed.Width = 220; Controls.Add(swSpeed); Label sl = new Label(); sl.Text = "speed"; sl.Left = 240; sl.Top = y + 8; Controls.Add(sl); y += 48;
-            x = 12; foreach (string n in new string[] { "Rainbow", "Pulse", "Police", "Fire" }) { string nn = n; Button s = new Button(); s.Text = n; s.Left = x; s.Top = y; s.Width = 100; s.Height = 32; s.Click += delegate { StartSw(nn); }; Controls.Add(s); x += 108; }
-            Button stop = new Button(); stop.Text = "Stop animation"; stop.Left = x; stop.Top = y; stop.Width = 110; stop.Height = 32; stop.Click += delegate { StopSw(); status.Text = "Animation stopped."; }; Controls.Add(stop); y += 46;
+            x = 12; foreach (string n in new string[] { "Rainbow", "Pulse", "Police", "Fire" }) { string nn = n; Button s = new Button(); s.Text = n; s.Left = x; s.Top = y; s.Width = 90; s.Height = 32; s.Click += delegate { StartSw(nn); }; Controls.Add(s); x += 96; }
+            Button stop = new Button(); stop.Text = "Stop animation"; stop.Left = x; stop.Top = y; stop.Width = 130; stop.Height = 32; stop.Click += delegate { StopSw(); status.Text = "Animation stopped."; }; Controls.Add(stop); y += 46;
 
             Controls.Add(H("5. Keep the lights on when (power states)", y)); y += 26;
             cBoot = Cb("Starting up", 12, y, true); cAwake = Cb("Awake", 130, y, true); cSleep = Cb("Sleeping", 220, y, false); cShut = Cb("Shut down", 320, y, false); y += 30;
@@ -177,7 +177,7 @@ namespace KbdLight
             o.AppendLine("RESULT power-state boot+awake=0x" + Atk.PowerState(true, true, false, false).ToString("X"));
             bool opened = Atk.Open(); o.AppendLine("RESULT atk-open=" + opened + " msg=" + Atk.Last);
             int d = Atk.Get(Atk.TUF_KB_BRIGHTNESS); o.AppendLine("RESULT get-no-hardware=" + (d == int.MinValue ? "handled" : d.ToString()));
-            Cfg.Set("r", 12); Cfg.Save(); Cfg.D.Clear(); Cfg.Load(); o.AppendLine("RESULT settings-roundtrip=" + (Cfg.I("r", 0) == 12));
+            Cfg.Set("r", 12); Cfg.Save(); Cfg.D.Clear(); Cfg.Load(); o.AppendLine("RESULT settings-roundtrip=" + (Cfg.I("r", 0) == 12)); Cfg.Set("r", 255); Cfg.Save();
             File.WriteAllText(Path.Combine(Path.GetTempPath(), "kbdlight-selftest.txt"), o.ToString());
         }
     }

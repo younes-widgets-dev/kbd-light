@@ -113,6 +113,12 @@ namespace KbdLight
             Chk(op, "Dim to half on battery", "batdim", false, y, 300); y += 26;
             Chk(op, "Caps Lock turns the lights to this colour", "capsind", false, y, 400); y += 28; ColBtn(op, "Caps colour...", 12, y, "ccr", "ccg", "ccb", Color.White); y += 40;
             Sld(op, "Switch off after idle (minutes, 0 = never)", "idleoff", 0, 60, 0, y); y += 40;
+            Hd(op, "Armoury Crate (pause, not uninstall)", 12, y); y += 24;
+            Label armSt = Lb(op, ArmCtl.Describe(), 12, y, 550, 22); y += 24;
+            Lb(op, ArmCtl.Warning, 12, y, 550, 62).ForeColor = Color.DarkRed; y += 66;
+            CheckBox strong = Chk(op, "Stronger: set to Disabled while paused (Manual is the default)", "armstrong", false, y, 520); y += 28;
+            Bt(op, "Pause Armoury Crate", 12, y, 190, delegate { armSt.Text = ArmCtl.Paused ? "Already paused." : "Working..."; Application.DoEvents(); if (!ArmCtl.Paused) { ArmCtl.Exec(ArmCtl.PauseCmds(strong.Checked)); System.Threading.Thread.Sleep(1500); armSt.Text = ArmCtl.Describe(); } });
+            Bt(op, "Resume Armoury Crate", 212, y, 190, delegate { armSt.Text = "Working..."; Application.DoEvents(); ArmCtl.Exec(ArmCtl.ResumeCmds()); System.Threading.Thread.Sleep(2500); armSt.Text = ArmCtl.Describe(); }); y += 44;
             Hd(op, "Reset", 12, y); y += 24;
             Bt(op, "Reset all KbdLight settings", 12, y, 220, delegate { if (MessageBox.Show("Reset every KbdLight setting and profile to default?", "KbdLight", MessageBoxButtons.OKCancel) == DialogResult.OK) { SetFx(""); Cfg.D.Clear(); Cfg.Save(); LoadUi(); Atk.Brightness(3); Atk.Rgb(0, Color.White, 0xeb); status.Text = "All settings reset. Lights set to white."; } });
 

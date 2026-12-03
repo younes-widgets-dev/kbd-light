@@ -13,7 +13,9 @@ namespace KbdLight
     {
         [STAThread] static void Main(string[] a)
         {
+            if (a.Length > 0 && a[0] == "--dummysvc") { System.ServiceProcess.ServiceBase.Run(new DummySvc()); return; }
             if (a.Length > 0 && a[0] == "--selftest") { Tests.Run(); return; }
+            if (a.Length > 0 && a[0] == "--armtest") { Tests.Arm(); return; }
             bool created; Mutex mx = new Mutex(true, "KbdLight_Single", out created); EventWaitHandle ev = new EventWaitHandle(false, EventResetMode.AutoReset, "KbdLight_Show");
             if (!created) { try { ev.Set(); } catch { } return; }
             Application.EnableVisualStyles(); Cfg.Load();
@@ -28,8 +30,30 @@ namespace KbdLight
         }
     }
 
+    class DummySvc : System.ServiceProcess.ServiceBase { public DummySvc() { ServiceName = "ArmouryCrateServiceZzTest"; } }
     static class Tests
     {
+        public static void Arm()
+        {
+            StringBuilder o = new StringBuilder(); Cfg.D.Clear();
+            string exe = Application.ExecutablePath; string[] names = { "ArmouryCrateServiceZzTest", "LightingService" , "ATKWMIACPIIOZzTest" };
+            foreach (string n in names) { Atk2("sc.exe", "create " + n + " binPath= \"" + exe + " --dummysvc\" start= auto"); }
+            Atk2("sc.exe", "start ArmouryCrateServiceZzTest"); Thread.Sleep(2000);
+            string pd = Path.Combine(Path.GetTempPath(), "ArmouryCrateZzProc.exe"); File.Copy(Environment.SystemDirectory + "\\PING.EXE", pd, true); var pr = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(pd, "-t 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false });
+            Thread.Sleep(500);
+            var found = ArmCtl.Find(); o.AppendLine("RESULT arm found=" + found.Count + " names=" + string.Join(",", found.ConvertAll(x => x.Name + ":start" + x.Start + ":running" + x.Running).ToArray()) + " atk-excluded=" + !ArmCtl.Match("ATKWMIACPIIOZzTest"));
+            var cmds = ArmCtl.PauseCmds(false); o.AppendLine("RESULT arm pause-steps=" + cmds.Count); ArmCtl.Exec(cmds); Thread.Sleep(2500);
+            string st = Q("ArmouryCrateServiceZzTest"), st2 = Q("ATKWMIACPIIOZzTest");
+            o.AppendLine("RESULT arm after-pause " + st + " | atk-dummy-start=" + RegStart("ATKWMIACPIIOZzTest") + " procAlive=" + !pr.HasExited);
+            var res = ArmCtl.ResumeCmds(); ArmCtl.Exec(res); Thread.Sleep(2500);
+            o.AppendLine("RESULT arm after-resume " + Q("ArmouryCrateServiceZzTest") + " | lighting-start=" + RegStart("LightingService") + " paused=" + ArmCtl.Paused);
+            foreach (string n in names) Atk2("sc.exe", "stop " + n); Thread.Sleep(1500); foreach (string n in names) Atk2("sc.exe", "delete " + n);
+            try { pr.Kill(); } catch { }
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "kbdlight-arm.txt"), o.ToString());
+        }
+        static string Atk2(string f, string a) { try { var i = new System.Diagnostics.ProcessStartInfo(f, a); i.CreateNoWindow = true; i.UseShellExecute = false; i.RedirectStandardOutput = true; using (var q = System.Diagnostics.Process.Start(i)) { string s = q.StandardOutput.ReadToEnd(); q.WaitForExit(20000); return s; } } catch (Exception e) { return e.Message; } }
+        static string Q(string n) { try { using (var c = new System.ServiceProcess.ServiceController(n)) return "state=" + c.Status + " start=" + RegStart(n); } catch (Exception e) { return "err " + e.Message; } }
+        static int RegStart(string n) { return Convert.ToInt32(Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\" + n, "Start", -1)); }
         public static void Run()
         {
             StringBuilder o = new StringBuilder();

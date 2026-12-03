@@ -28,6 +28,11 @@ jobs:
             Write-Host "RESULT tray fx=$fxn alive=$(-not $p.HasExited) cpu%=$([math]::Round(($c1-$c0)/20000*100,2)) ws=$([math]::Round($p.WorkingSet64/1MB,1))MB private=$([math]::Round($p.PrivateMemorySize64/1MB,1))MB dryCalls=$calls"
             $p | Stop-Process -Force; Start-Sleep 1
           }
+      - shell: pwsh
+        run: |
+          $p = Start-Process out\KbdLight.exe -ArgumentList "--armtest" -PassThru
+          if (-not $p.WaitForExit(120000)) { Write-Host "RESULT armtest HUNG"; $p | Stop-Process -Force }
+          if (Test-Path "$env:TEMP\kbdlight-arm.txt") { Get-Content "$env:TEMP\kbdlight-arm.txt" | ForEach-Object { Write-Host "RESULT> $_" } } else { Write-Host "RESULT> no arm output" }
       - uses: actions/upload-artifact@v4
         with:
           name: shots
